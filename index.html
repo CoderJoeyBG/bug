@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roblox Exploit Reports - Lyla's Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #e74c3c 0%, #8e44ad 50%, #3498db 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.8em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.4);
+        }
+
+        .header .subtitle {
+            font-size: 1.1em;
+            opacity: 0.9;
+            margin-bottom: 5px;
+        }
+
+        .auth-info {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 8px 16px;
+            border-radius: 20px;
+            display: inline-block;
+            font-weight: 600;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .exploit-form {
+            background: rgba(255, 255, 255, 0.98);
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            color: #555;
+            font-size: 14px;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            font-family: inherit;
+        }
+
+        .form-group textarea {
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .script-area {
+            min-height: 150px;
+            background: #f8f9fa;
+            border: 2px dashed #dee2e6;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #e74c3c;
+            box-shadow: 0 0 0 3px rgba(231, 76, 60, 0.1);
+        }
+
+        .severity-critical { border-left: 4px solid #dc3545; }
+        .severity-high { border-left: 4px solid #fd7e14; }
+        .severity-medium { border-left: 4px solid #ffc107; }
+        .severity-low { border-left: 4px solid #28a745; }
+
+        .btn {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+            border: none;
+            padding: 14px 24px;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(231, 76, 60, 0.4);
+        }
+
+        .btn:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #6c757d, #5a6268);
+            margin-top: 10px;
+        }
+
+        .btn-secondary:hover {
+            box-shadow: 0 8px 20px rgba(108, 117, 125, 0.4);
+        }
+
+        .exploit-report {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+            border-left: 4px solid #e74c3c;
+        }
+
+        .exploit-report:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+        }
+
+        .report-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+
+        .report-title {
+            font-size: 1.1em;
+            font-weight: bold;
+            color: #2c3e50;
+            flex-grow: 1;
+            margin-right: 15px;
+        }
+
+        .report-id {
+            font-size: 12px;
+            color: #6c757d;
+            background: #f8f9fa;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+
+        .report-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .badge {
+            padding: 4px 10px;
+            border-radius: 16px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .badge-critical { background: #dc3545; color: white; }
+        .badge-high { background: #fd7e14; color: white; }
+        .badge-medium { background: #ffc107; color: #000; }
+        .badge-low { background: #28a745; color: white; }
+        .badge-reported { background: #17a2b8; color: white; }
+        .badge-investigating { background: #6f42c1; color: white; }
+        .badge-patched { background: #28a745; color: white; }
+
+        .report-details {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .script-code {
+            background: #2d3748;
+            color: #e2e8f0;
+            padding: 15px;
+            border-radius: 6px;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            overflow-x: auto;
+            margin-bottom: 12px;
+            border: 1px solid #4a5568;
+        }
+
+        .report-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            font-size: 12px;
+            color: #6c757d;
+        }
+
+        .no-reports {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+            font-style: italic;
+        }
+
+        .search-filter {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .search-bar {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 14px;
+            backdrop-filter: blur(10px);
+        }
+
+        .search-bar::placeholder {
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .filter-select {
+            padding: 12px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            backdrop-filter: blur(10px);
+        }
+
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            color: white;
+            backdrop-filter: blur(10px);
+        }
+
+        .stat-number {
+            font-size: 2em;
+            font-weight: bold;
+            display: block;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        .loading {
+            text-align: center;
+            color: #6c757d;
+            padding: 20px;
+            font-style: italic;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .search-filter {
+                flex-direction: column;
+            }
+            
+            .stats-bar {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>⚠️ ROBLOX EXPLOIT REPORTS</h1>
+            <div class="subtitle">Security Vulnerability Tracking Dashboard</div>
+            <div class="auth-info">👤 Authenticated: Lyla (Reporter)</div>
+        </div>
+
+        <div class="stats-bar">
+            <div class="stat-card">
+                <span class="stat-number" id="totalReports">0</span>
+                <span class="stat-label">Total Reports</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number" id="criticalReports">0</span>
+                <span class="stat-label">Critical</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number" id="patchedReports">0</span>
+                <span class="stat-label">Patched</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number" id="activeReports">0</span>
+                <span class="stat-label">Active</span>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <!-- Submit Exploit Report Form -->
+            <div class="card exploit-form">
+                <h2>🚨 Report New Exploit</h2>
+                <form id="exploitForm">
+                    <div class="form-group">
+                        <label for="exploitName">Exploit Name/Title*</label>
+                        <input type="text" id="exploitName" required placeholder="e.g., Infinite Money Script, God Mode Bypass">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="severity">Severity Level*</label>
+                        <select id="severity" required>
+                            <option value="">Select impact level</option>
+                            <option value="low">🟢 Low - Minor advantage</option>
+                            <option value="medium">🟡 Medium - Significant advantage</option>
+                            <option value="high">🟠 High - Game breaking</option>
+                            <option value="critical">🔴 Critical - Server/Economy breaking</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="gameArea">Affected Game Area</label>
+                        <input type="text" id="gameArea" placeholder="e.g., Shop System, PvP Arena, Trading">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="exploitType">Exploit Type</label>
+                        <select id="exploitType">
+                            <option value="">Select category</option>
+                            <option value="speed">Speed Hacks</option>
+                            <option value="money">Currency/Item Duplication</option>
+                            <option value="godmode">God Mode/Invincibility</option>
+                            <option value="teleport">Teleportation/No-clip</option>
+                            <option value="esp">ESP/Wallhacks</option>
+                            <option value="aimbot">Auto-aim/Aimbot</option>
+                            <option value="admin">Admin Command Bypass</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="scriptCode">Exploit Script/Code*</label>
+                        <textarea id="scriptCode" class="script-area" required placeholder="-- Paste the exploit script here
+-- Include any commands or methods used
+local Players = game:GetService('Players')
+-- etc..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reproductionSteps">How to Execute</label>
+                        <textarea id="reproductionSteps" placeholder="1. Execute script in executor
+2. Press specific key combination
+3. Navigate to specific area
+4. etc..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="impact">Impact Description*</label>
+                        <textarea id="impact" required placeholder="Describe what the exploit allows players to do and how it affects the game"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="discoveryInfo">Discovery Details</label>
+                        <textarea id="discoveryInfo" placeholder="Where/how you found this exploit, if it's widespread, any additional context"></textarea>
+                    </div>
+
+                    <button type="submit" class="btn" id="submitBtn">
+                        🚀 SUBMIT EXPLOIT REPORT
+                    </button>
+                    <button type="button" class="btn btn-secondary" onclick="clearForm()">
+                        🗑️ CLEAR FORM
+                    </button>
+                </form>
+            </div>
+
+            <!-- View Exploit Reports -->
+            <div class="card">
+                <h2>📊 Exploit Database - Developer View</h2>
+                
+                <div class="search-filter">
+                    <input type="text" class="search-bar" id="searchInput" placeholder="Search exploits...">
+                    <select class="filter-select" id="severityFilter">
+                        <option value="">All Severities</option>
+                        <option value="critical">Critical</option>
+                        <option value="high">High</option>
+                        <option value="medium">Medium</option>
+                        <option value="low">Low</option>
+                    </select>
+                    <select class="filter-select" id="statusFilter">
+                        <option value="">All Status</option>
+                        <option value="reported">Reported</option>
+                        <option value="investigating">Investigating</option>
+                        <option value="patched">Patched</option>
+                    </select>
+                </div>
+                
+                <div id="exploitList">
+                    <div class="loading">🔄 Loading exploit reports from Firebase...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-app-compat.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-firestore-compat.min.js"></script>
+
+    <script>
+        // Firebase Configuration - Replace with your config
+        const firebaseConfig = {
+            apiKey: "your-api-key-here",
+            authDomain: "your-project.firebaseapp.com",
+            projectId: "your-project-id",
+            storageBucket: "your-project.appspot.com",
+            messagingSenderId: "123456789",
+            appId: "your-app-id"
+        };
+
+        // Initialize Firebase
+        let db;
+        let exploitReports = [];
+
+        try {
+            firebase.initializeApp(firebaseConfig);
+            db = firebase.firestore();
+            console.log('Firebase initialized successfully');
+            loadExploits();
+        } catch (error) {
+            console.error('Firebase initialization failed:', error);
+            // Fallback to local storage for demo
+            loadExploitsLocal();
+        }
+
+        async function loadExploits() {
+            try {
+                const snapshot = await db.collection('exploitReports').orderBy('dateCreated', 'desc').get();
+                exploitReports = [];
+                snapshot.forEach(doc => {
+                    exploitReports.push({ id: doc.id, ...doc.data() });
+                });
+                displayExploits();
+                updateStats();
+            } catch (error) {
+                console.error('Error loading exploits:', error);
+                loadExploitsLocal();
+            }
+        }
+
+        function loadExploitsLocal() {
+            // Demo data for when Firebase is not configured
+            exploitReports = [
+                {
+                    id: 'demo1',
+                    exploitName: 'Infinite Robux Generator Script',
+                    severity: 'critical',
+                    gameArea: 'Shop System',
+                    exploitType: 'money',
+                    scriptCode: `-- CRITICAL EXPLOIT - INFINITE ROBUX
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+
+-- WARNING: This exploits currency system
+game:GetService("ReplicatedStorage").RemoteEvents.PurchaseItem:FireServer({
+    itemId = "premium_currency",
+    amount = 999999,
+    bypass = true
+})`,
+                    reproductionSteps: '1. Execute script in any executor\n2. Script automatically fires remote event\n3. Player currency increases by 999999',
+                    impact: 'Players can generate unlimited premium currency, completely breaking the game economy. This affects all players and makes monetization impossible.',
+                    discoveryInfo: 'Found this being distributed in Discord servers. Multiple players are using it.',
+                    reporter: 'Lyla',
+                    status: 'reported',
+                    dateCreated: new Date().toISOString()
+                },
+                {
+                    id: 'demo2',
+                    exploitName: 'God Mode + Speed Hack Combo',
+                    severity: 'high',
+                    gameArea: 'PvP Combat System',
+                    exploitType: 'godmode',
+                    scriptCode: `-- God Mode + Speed Exploit
+local player = game.Players.LocalPlayer
+local character = player.Character
+local humanoid = character:FindFirstChild("Humanoid")
+
+-- Remove damage detection
+for _, connection in pairs(getconnections(humanoid.HealthChanged)) do
+    connection:Disable()
+end
+
+-- Speed hack
+humanoid.WalkSpeed = 500
+humanoid.JumpPower = 200`,
+                    reproductionSteps: '1. Load script when character spawns\n2. Take damage to verify god mode\n3. Movement speed is instantly boosted',
+                    impact: 'Players become invincible and move extremely fast in PvP areas, making combat completely unfair for legitimate players.',
+                    discoveryInfo: 'Commonly used exploit, seeing it more frequently in PvP zones.',
+                    reporter: 'Lyla',
+                    status: 'investigating',
+                    dateCreated: new Date(Date.now() - 86400000).toISOString()
+                }
+            ];
+            displayExploits();
+            updateStats();
+        }
+
+        document.getElementById('exploitForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.textContent = '🔄 SUBMITTING...';
+            
+            const formData = {
+                exploitName: document.getElementById('exploitName').value,
+                severity: document.getElementById('severity').value,
+                gameArea: document.getElementById('gameArea').value || 'Unknown Area',
+                exploitType: document.getElementById('exploitType').value || 'other',
+                scriptCode: document.getElementById('scriptCode').value,
+                reproductionSteps: document.getElementById('reproductionSteps').value,
+                impact: document.getElementById('impact').value,
+                discoveryInfo: document.getElementById('discoveryInfo').value,
+                reporter: 'Lyla',
+                status: 'reported',
+                dateCreated: new Date().toISOString()
+            };
+
+            try {
+                if (db) {
+                    await db.collection('exploitReports').add(formData);
+                    console.log('Exploit report saved to Firebase');
+                } else {
+                    // Local fallback
+                    formData.id = 'local_' + Date.now();
+                    exploitReports.unshift(formData);
+                }
+                
+                displayExploits();
+                updateStats();
+                clearForm();
+                alert('🚨 Exploit report submitted successfully! Developers have been notified.');
+                
+            } catch (error) {
+                console.error('Error submitting report:', error);
+                alert('❌ Error submitting report. Please try again.');
+            }
+            
+            submitBtn.disabled = false;
+            submitBtn.textContent = '🚀 SUBMIT EXPLOIT REPORT';
+        });
+
+        function displayExploits(filteredReports = null) {
+            const reports = filteredReports || exploitReports;
+            const exploitList = document.getElementById('exploitList');
+            
+            if (reports.length === 0) {
+                exploitList.innerHTML = '<div class="no-reports">No exploit reports found. 🔍</div>';
+                return;
+            }
+
+            exploitList.innerHTML = reports.map(exploit => `
+                <div class="exploit-report severity-${exploit.severity}">
+                    <div class="report-header">
+                        <div class="report-title">${exploit.exploitName}</div>
+                        <div class="report-id">#${exploit.id}</div>
+                    </div>
+                    
+                    <div class="report-meta">
+                        <span class="badge badge-${exploit.severity}">${exploit.severity}</span>
+                        <span class="badge badge-${exploit.status}">${exploit.status}</span>
+                        <span class="badge" style="background: #6f42c1; color: white;">${exploit.exploitType}</span>
+                    </div>
+
+                    <div class="report-details">
+                        <strong>Impact:</strong> ${exploit.impact}
+                    </div>
+
+                    ${exploit.scriptCode ? `
+                        <div class="script-code">${exploit.scriptCode}</div>
+                    ` : ''}
+
+                    ${exploit.reproductionSteps ? `
+                        <div class="report-details">
+                            <strong>Execution Steps:</strong><br>
+                            ${exploit.reproductionSteps.replace(/\n/g, '<br>')}
+                        </div>
+                    ` : ''}
+
+                    ${exploit.discoveryInfo ? `
+                        <div class="report-details">
+                            <strong>Discovery Info:</strong> ${exploit.discoveryInfo}
+                        </div>
+                    ` : ''}
+
+                    <div class="report-info">
+                        <div><strong>Reporter:</strong> ${exploit.reporter}</div>
+                        <div><strong>Area:</strong> ${exploit.gameArea}</div>
+                        <div><strong>Date:</strong> ${new Date(exploit.dateCreated).toLocaleDateString()}</div>
+                        <div><strong>Type:</strong> ${exploit.exploitType}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateStats() {
+            document.getElementById('totalReports').textContent = exploitReports.length;
+            document.getElementById('criticalReports').textContent = exploitReports.filter(r => r.severity === 'critical').length;
+            document.getElementById('patchedReports').textContent = exploitReports.filter(r => r.status === 'patched').length;
+            document.getElementById('activeReports').textContent = exploitReports.filter(r => r.status !== 'patched').length;
+        }
+
+        function clearForm() {
+            document.getElementById('exploitForm').reset();
+        }
+
+        // Search and filter functionality
+        document.getElementById('searchInput').addEventListener('input', filterReports);
+        document.getElementById('severityFilter').addEventListener('change', filterReports);
+        document.getElementById('statusFilter').addEventListener('change', filterReports);
+
+        function filterReports() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const severityFilter = document.getElementById('severityFilter').value;
+            const statusFilter = document.getElementById('statusFilter').value;
+
+            let filtered = exploitReports;
+
+            if (searchTerm) {
+                filtered = filtered.filter(exploit => 
+                    exploit.exploitName.toLowerCase().includes(searchTerm) ||
+                    exploit.gameArea.toLowerCase().includes(searchTerm) ||
+                    exploit.impact.toLowerCase().includes(searchTerm) ||
+                    exploit.exploitType.toLowerCase().includes(searchTerm) ||
+                    (exploit.scriptCode && exploit.scriptCode.toLowerCase().includes(searchTerm))
+                );
+            }
+
+            if (severityFilter) {
+                filtered = filtered.filter(exploit => exploit.severity === severityFilter);
+            }
+
+            if (statusFilter) {
+                filtered = filtered.filter(exploit => exploit.status === statusFilter);
+            }
+
+            displayExploits(filtered);
+        }
+    </script>
+</body>
+</html>

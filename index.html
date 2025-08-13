@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Roblox Exploit Reports - Lyla's Dashboard</title>
+    <title>Roblox Exploit Reports</title>
     <style>
         * {
             margin: 0;
@@ -319,6 +319,32 @@
             font-style: italic;
         }
 
+        .connection-status {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            z-index: 1000;
+        }
+
+        .status-online {
+            background: #28a745;
+            color: white;
+        }
+
+        .status-offline {
+            background: #dc3545;
+            color: white;
+        }
+
+        .status-local {
+            background: #ffc107;
+            color: #000;
+        }
+
         @media (max-width: 768px) {
             .main-content {
                 grid-template-columns: 1fr;
@@ -339,6 +365,8 @@
     </style>
 </head>
 <body>
+    <div class="connection-status" id="connectionStatus">🔄 Connecting...</div>
+    
     <div class="container">
         <div class="header">
             <h1>⚠️ ROBLOX EXPLOIT REPORTS</h1>
@@ -463,60 +491,110 @@ local Players = game:GetService('Players')
                 </div>
                 
                 <div id="exploitList">
-                    <div class="loading">🔄 Loading exploit reports from Firebase...</div>
+                    <div class="loading">🔄 Loading exploit reports...</div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Firebase SDK -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-app-compat.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-firestore-compat.min.js"></script>
+    <!-- Firebase SDK - Updated version -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-app-compat.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-firestore-compat.min.js"></script>
 
     <script>
-        // Firebase Configuration - Replace with your config
+        // Firebase Configuration - Complete config with databaseURL
         const firebaseConfig = {
             apiKey: "AIzaSyDvTOqzbIlhlNxTBDqRE3CZJdf_kNpA19A",
             authDomain: "bugreportstorage.firebaseapp.com",
+            databaseURL: "https://bugreportstorage-default-rtdb.europe-west1.firebasedatabase.app",
             projectId: "bugreportstorage",
             storageBucket: "bugreportstorage.firebasestorage.app",
             messagingSenderId: "889551787562",
-            appId: "1:889551787562:web:808ab4dcb85ab4e17c1553"
+            appId: "1:889551787562:web:808ab4dcb85ab4e17c1553",
+            measurementId: "G-SGDP3JXWFN"
         };
 
         // Initialize Firebase
         let db;
         let exploitReports = [];
+        let isFirebaseConnected = false;
 
-        try {
-            firebase.initializeApp(firebaseConfig);
-            db = firebase.firestore();
-            console.log('Firebase initialized successfully');
-            loadExploits();
-        } catch (error) {
-            console.error('Firebase initialization failed:', error);
-            // Fallback to local storage for demo
-            loadExploitsLocal();
+        function updateConnectionStatus(status, message) {
+            const statusElement = document.getElementById('connectionStatus');
+            statusElement.textContent = message;
+            statusElement.className = `connection-status status-${status}`;
+        }
+
+        async function initializeFirebase() {
+            try {
+                updateConnectionStatus('connecting', '🔄 Connecting to Firebase...');
+                
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.firestore();
+                
+                // Test connection by trying to read from Firestore
+                await db.collection('exploitReports').limit(1).get();
+                
+                isFirebaseConnected = true;
+                updateConnectionStatus('online', '🟢 Firebase Connected');
+                console.log('Firebase initialized successfully');
+                
+                loadExploits();
+            } catch (error) {
+                console.error('Firebase initialization/connection failed:', error);
+                isFirebaseConnected = false;
+                updateConnectionStatus('local', '🟡 Using Local Mode');
+                loadExploitsLocal();
+            }
         }
 
         async function loadExploits() {
             try {
-                const snapshot = await db.collection('exploitReports').orderBy('dateCreated', 'desc').get();
+                if (!isFirebaseConnected) {
+                    throw new Error('Firebase not connected');
+                }
+                
+                const snapshot = await db.collection('exploitReports')
+                    .orderBy('dateCreated', 'desc')
+                    .get();
+                    
                 exploitReports = [];
                 snapshot.forEach(doc => {
                     exploitReports.push({ id: doc.id, ...doc.data() });
                 });
+                
+                updateConnectionStatus('online', '🟢 Firebase Connected');
                 displayExploits();
                 updateStats();
             } catch (error) {
-                console.error('Error loading exploits:', error);
+                console.error('Error loading exploits from Firebase:', error);
+                isFirebaseConnected = false;
+                updateConnectionStatus('offline', '🔴 Firebase Error - Using Local');
                 loadExploitsLocal();
             }
         }
 
         function loadExploitsLocal() {
-            // Demo data for when Firebase is not configured
-            exploitReports = [
+            // Load from localStorage if available, otherwise use demo data
+            const savedReports = localStorage.getItem('exploitReports');
+            
+            if (savedReports) {
+                try {
+                    exploitReports = JSON.parse(savedReports);
+                } catch (e) {
+                    console.error('Error parsing saved reports:', e);
+                    exploitReports = getDemoReports();
+                }
+            } else {
+                exploitReports = getDemoReports();
+            }
+            
+            displayExploits();
+            updateStats();
+        }
+
+        function getDemoReports() {
+            return [
                 {
                     id: 'demo1',
                     exploitName: 'Infinite Robux Generator Script',
@@ -567,8 +645,14 @@ humanoid.JumpPower = 200`,
                     dateCreated: new Date(Date.now() - 86400000).toISOString()
                 }
             ];
-            displayExploits();
-            updateStats();
+        }
+
+        function saveToLocal() {
+            try {
+                localStorage.setItem('exploitReports', JSON.stringify(exploitReports));
+            } catch (e) {
+                console.error('Error saving to localStorage:', e);
+            }
         }
 
         document.getElementById('exploitForm').addEventListener('submit', async function(e) {
@@ -593,14 +677,19 @@ humanoid.JumpPower = 200`,
             };
 
             try {
-                if (db) {
-                    await db.collection('exploitReports').add(formData);
-                    console.log('Exploit report saved to Firebase');
+                if (isFirebaseConnected && db) {
+                    const docRef = await db.collection('exploitReports').add(formData);
+                    formData.id = docRef.id;
+                    console.log('Exploit report saved to Firebase with ID:', docRef.id);
+                    updateConnectionStatus('online', '🟢 Firebase Connected');
                 } else {
                     // Local fallback
                     formData.id = 'local_' + Date.now();
-                    exploitReports.unshift(formData);
+                    updateConnectionStatus('local', '🟡 Using Local Mode');
                 }
+                
+                exploitReports.unshift(formData);
+                saveToLocal(); // Always save locally as backup
                 
                 displayExploits();
                 updateStats();
@@ -609,7 +698,17 @@ humanoid.JumpPower = 200`,
                 
             } catch (error) {
                 console.error('Error submitting report:', error);
-                alert('❌ Error submitting report. Please try again.');
+                
+                // Fallback to local storage
+                formData.id = 'local_' + Date.now();
+                exploitReports.unshift(formData);
+                saveToLocal();
+                displayExploits();
+                updateStats();
+                clearForm();
+                
+                updateConnectionStatus('offline', '🔴 Saved Locally Only');
+                alert('⚠️ Report saved locally - Firebase connection failed');
             }
             
             submitBtn.disabled = false;
@@ -712,6 +811,18 @@ humanoid.JumpPower = 200`,
 
             displayExploits(filtered);
         }
+
+        // Retry Firebase connection every 30 seconds if not connected
+        function checkConnection() {
+            if (!isFirebaseConnected) {
+                console.log('Retrying Firebase connection...');
+                initializeFirebase();
+            }
+        }
+
+        // Initialize the application
+        initializeFirebase();
+        
+        // Set up periodic connection retry
+        setInterval(checkConnection, 30000);
     </script>
-</body>
-</html>

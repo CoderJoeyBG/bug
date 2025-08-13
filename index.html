@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Roblox Exploit Reports</title>
+    <title>Roblox Exploit Reports - Lyla's Dashboard</title>
     <style>
         * {
             margin: 0;
@@ -529,11 +529,38 @@ local Players = game:GetService('Players')
             try {
                 updateConnectionStatus('connecting', '🔄 Connecting to Firebase...');
                 
-                firebase.initializeApp(firebaseConfig);
+                // Initialize Firebase with error handling
+                if (!firebase.apps.length) {
+                    firebase.initializeApp(firebaseConfig);
+                // If alternative also failed, use local mode
+                if (!isFirebaseConnected) {
+                    loadExploitsLocal();
+                }
+                
                 db = firebase.firestore();
                 
-                // Test connection by trying to read from Firestore
-                await db.collection('exploitReports').limit(1).get();
+                // Configure Firestore settings for better compatibility
+                db.settings({
+                    cacheSizeBytes: firebase.firestore.CACHE_SIZE_UNLIMITED,
+                    ignoreUndefinedProperties: true
+                });
+                
+                // Enable offline persistence (helps with connection issues)
+                try {
+                    await db.enablePersistence({ synchronizeTabs: true });
+                    console.log('Firebase persistence enabled');
+                } catch (persistenceError) {
+                    console.warn('Firebase persistence failed:', persistenceError);
+                    // Continue without persistence
+                }
+                
+                // Test connection with a simple operation and timeout
+                const testPromise = db.collection('exploitReports').limit(1).get();
+                const timeoutPromise = new Promise((_, reject) => 
+                    setTimeout(() => reject(new Error('Connection timeout')), 10000)
+                );
+                
+                await Promise.race([testPromise, timeoutPromise]);
                 
                 isFirebaseConnected = true;
                 updateConnectionStatus('online', '🟢 Firebase Connected');
@@ -542,21 +569,48 @@ local Players = game:GetService('Players')
                 loadExploits();
             } catch (error) {
                 console.error('Firebase initialization/connection failed:', error);
+                console.error('Error details:', error.code, error.message);
+                
                 isFirebaseConnected = false;
-                updateConnectionStatus('local', '🟡 Using Local Mode');
-                loadExploitsLocal();
+                
+                // Provide more specific error messages
+                if (error.code === 'unavailable') {
+                    updateConnectionStatus('offline', '🔴 Network/Firestore Unavailable');
+                } else if (error.code === 'permission-denied') {
+                    updateConnectionStatus('offline', '🔴 Permission Denied');
+                } else if (error.message.includes('timeout')) {
+                    updateConnectionStatus('offline', '🔴 Connection Timeout');
+                } else {
+                    updateConnectionStatus('local', '🟡 Using Local Mode');
+                }
+                
+                // If main config fails, try alternative
+                if (!isFirebaseConnected) {
+                    console.log('Main Firebase config failed, trying alternative...');
+                    const altSuccess = await tryAlternativeFirebase();
+                    if (!altSuccess) {
+                        throw new Error('Both Firebase configurations failed');
+                    }
+                }
             }
         }
 
         async function loadExploits() {
             try {
-                if (!isFirebaseConnected) {
+                if (!isFirebaseConnected || !db) {
                     throw new Error('Firebase not connected');
                 }
                 
-                const snapshot = await db.collection('exploitReports')
+                // Add timeout to the query
+                const queryPromise = db.collection('exploitReports')
                     .orderBy('dateCreated', 'desc')
                     .get();
+                    
+                const timeoutPromise = new Promise((_, reject) => 
+                    setTimeout(() => reject(new Error('Query timeout')), 8000)
+                );
+                
+                const snapshot = await Promise.race([queryPromise, timeoutPromise]);
                     
                 exploitReports = [];
                 snapshot.forEach(doc => {
@@ -566,10 +620,17 @@ local Players = game:GetService('Players')
                 updateConnectionStatus('online', '🟢 Firebase Connected');
                 displayExploits();
                 updateStats();
+                console.log(`Loaded ${exploitReports.length} reports from Firebase`);
             } catch (error) {
                 console.error('Error loading exploits from Firebase:', error);
                 isFirebaseConnected = false;
-                updateConnectionStatus('offline', '🔴 Firebase Error - Using Local');
+                
+                if (error.message.includes('timeout')) {
+                    updateConnectionStatus('offline', '🔴 Firebase Timeout');
+                } else {
+                    updateConnectionStatus('offline', '🔴 Firebase Error - Using Local');
+                }
+                
                 loadExploitsLocal();
             }
         }
@@ -678,14 +739,18 @@ humanoid.JumpPower = 200`,
 
             try {
                 if (isFirebaseConnected && db) {
-                    const docRef = await db.collection('exploitReports').add(formData);
+                    // Add timeout to Firebase operations
+                    const addPromise = db.collection('exploitReports').add(formData);
+                    const timeoutPromise = new Promise((_, reject) => 
+                        setTimeout(() => reject(new Error('Submit timeout')), 10000)
+                    );
+                    
+                    const docRef = await Promise.race([addPromise, timeoutPromise]);
                     formData.id = docRef.id;
                     console.log('Exploit report saved to Firebase with ID:', docRef.id);
                     updateConnectionStatus('online', '🟢 Firebase Connected');
                 } else {
-                    // Local fallback
-                    formData.id = 'local_' + Date.now();
-                    updateConnectionStatus('local', '🟡 Using Local Mode');
+                    throw new Error('Firebase not available');
                 }
                 
                 exploitReports.unshift(formData);
@@ -707,8 +772,21 @@ humanoid.JumpPower = 200`,
                 updateStats();
                 clearForm();
                 
-                updateConnectionStatus('offline', '🔴 Saved Locally Only');
-                alert('⚠️ Report saved locally - Firebase connection failed');
+                if (error.message.includes('timeout')) {
+                    updateConnectionStatus('offline', '🔴 Submit Timeout');
+                    alert('⚠️ Report saved locally - Firebase timeout occurred');
+                } else {
+                    updateConnectionStatus('offline', '🔴 Saved Locally Only');
+                    alert('⚠️ Report saved locally - Firebase connection failed');
+                }
+                
+                // Try to reconnect Firebase after failed submit
+                setTimeout(() => {
+                    if (!isFirebaseConnected) {
+                        console.log('Attempting Firebase reconnection after submit failure...');
+                        initializeFirebase();
+                    }
+                }, 2000);
             }
             
             submitBtn.disabled = false;
@@ -812,17 +890,68 @@ humanoid.JumpPower = 200`,
             displayExploits(filtered);
         }
 
-        // Retry Firebase connection every 30 seconds if not connected
+        // Enhanced connection retry with backoff
+        let retryCount = 0;
+        const maxRetries = 5;
+        
         function checkConnection() {
-            if (!isFirebaseConnected) {
-                console.log('Retrying Firebase connection...');
-                initializeFirebase();
+            if (!isFirebaseConnected && retryCount < maxRetries) {
+                retryCount++;
+                const backoffDelay = Math.min(1000 * Math.pow(2, retryCount), 30000); // Exponential backoff, max 30s
+                
+                console.log(`Retrying Firebase connection (attempt ${retryCount}/${maxRetries}) in ${backoffDelay}ms...`);
+                updateConnectionStatus('connecting', `🔄 Retry ${retryCount}/${maxRetries}...`);
+                
+                setTimeout(() => {
+                    initializeFirebase();
+                }, backoffDelay);
+            } else if (isFirebaseConnected) {
+                retryCount = 0; // Reset retry count on successful connection
+            }
+        }
+
+        // Alternative Firebase configuration (fallback)
+        const alternativeConfig = {
+            apiKey: "AIzaSyDvTOqzbIlhlNxTBDqRE3CZJdf_kNpA19A",
+            authDomain: "bugreportstorage.firebaseapp.com",
+            projectId: "bugreportstorage",
+            storageBucket: "bugreportstorage.firebasestorage.app",
+            messagingSenderId: "889551787562",
+            appId: "1:889551787562:web:808ab4dcb85ab4e17c1553"
+            // Note: Removed databaseURL and measurementId as they might cause issues
+        };
+
+        // Function to try alternative config if main config fails
+        async function tryAlternativeFirebase() {
+            try {
+                console.log('Trying alternative Firebase configuration...');
+                
+                // Clear existing Firebase app if any
+                if (firebase.apps.length) {
+                    await firebase.app().delete();
+                }
+                
+                firebase.initializeApp(alternativeConfig);
+                db = firebase.firestore();
+                
+                // Simpler connection test
+                await db.collection('exploitReports').limit(1).get();
+                
+                isFirebaseConnected = true;
+                updateConnectionStatus('online', '🟢 Firebase Connected (Alt)');
+                console.log('Alternative Firebase config successful');
+                
+                loadExploits();
+                return true;
+            } catch (error) {
+                console.error('Alternative Firebase config also failed:', error);
+                return false;
             }
         }
 
         // Initialize the application
         initializeFirebase();
         
-        // Set up periodic connection retry
-        setInterval(checkConnection, 30000);
+        // Set up periodic connection retry with exponential backoff
+        setInterval(checkConnection, 15000); // Check every 15 seconds
     </script>
